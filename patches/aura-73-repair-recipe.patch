@@ -1,0 +1,37 @@
+--- a/PKGBUILD
++++ b/PKGBUILD
+@@ -28,7 +28,7 @@
+ # kernel it needs.
+ pkgname=aura
+ pkgver=1.0.0b18.r20261203
+-pkgrel=2
++pkgrel=2.1
+ pkgdesc='Aurora Silicon bootloader for Apple Silicon'
+ arch=('aarch64')
+ groups=('omarchy-platform-apple-silicon')
+@@ -56,13 +56,14 @@
+ # aura's carry branch lives in omacom/m1n1 (omacom has no aura repository).
+ _source=https://github.com/omacom/m1n1
+ # The Omarchy boot logo, the same raw RGBA art m1n1-aurora ships.
+-source=("aura::git+$_source.git#commit=$_commit" build-qualification.json validate-qualification.py
++source=("aura::git+$_source.git#commit=$_commit" aura-t6034.patch build-qualification.json validate-qualification.py
+         bootlogo_48.bin bootlogo_128.bin bootlogo_256.bin)
+-sha256sums=('SKIP' '084ad705339e17c458058a2c5bd19d3ad65d24b1425eab7706d35144bba7a40f' 'd89f89a68105e4663bdf14bf9d4d70f3fad79538a4c566e8fae73c0b40a9be26'
++sha256sums=('SKIP' '6e0ade4a219718b8f1ac2f6ad5099a6582778dde83fab9b4f67a8f8d05b347b7' 'c55f951bd748ab3be376a75269016f5b35b6236a57282b8e9362d90b6d457490' 'd89f89a68105e4663bdf14bf9d4d70f3fad79538a4c566e8fae73c0b40a9be26'
+             '6668050653645711ad7523fe2abeb4cbe85a92c875f3eec754b6db23cea2191c'
+             'b19cb017645c7a9068ea0be9b6bb394131d7ca11b28093cf6caa1ffca74b0a4e'
+             '9c659b392aacfa31c62c638003d2257abfdbe17919b5c90cde4c4e62f87addab')
+ prepare() {
++  patch --fuzz=0 -d aura -p1 < "$srcdir/aura-t6034.patch"
+   rustup toolchain install 1.99.0 --profile minimal --target aarch64-unknown-none-softfloat
+   [[ $(git -C aura rev-parse HEAD) == "$_commit" ]]
+   # aura links <name>_{48,128,256}.bin from LOGO_DIR as its built-in logo.
+@@ -75,7 +76,7 @@
+   cd aura
+   export RUSTUP_TOOLCHAIN=1.99.0
+   # The pin is not a release tag: label the build <VERSION>-g<commit>.
+-  export AURA_VERSION_TAG="$(cat VERSION)-g${_commit:0:8}"
++  export AURA_VERSION_TAG="$(cat VERSION)-g${_commit:0:8}-j514m-ext1"
+   make clean
+   make -j"${OMARCHY_BUILD_JOBS:-10}" RELEASE=1 CHAINLOADING=1 USE_CLANG=1 LOGO_DIR="$srcdir/logo" BUILTIN_LOGO=omarchy
+   install -Dm644 build/aura.bin "$srcdir/stage1/aura-raw.bin"

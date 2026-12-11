@@ -1,0 +1,9 @@
+{
+  "source_commit": "bddf45414bcf6b0245da67db8477ef111ad3df29",
+  "hardware_tested": false,
+  "stage1_auto_enrollment": false,
+  "publication_gate": "native build, matched Stage1/Stage2 Neo boot, repair and upgrade qualification",
+  "local_patch_sha256": "6e0ade4a219718b8f1ac2f6ad5099a6582778dde83fab9b4f67a8f8d05b347b7",
+  "local_patch_source_commit": "a0847d256e54cfd5e3f19c37cd79dc405f139419",
+  "local_patch_note": "T6034 dispatcher and full14.7 memory/DART publishers, validated-panel exact UUID/ready checks and production regression tests; no27.2/globalrename"
+}

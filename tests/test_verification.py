@@ -29,6 +29,27 @@ class VerificationTests(unittest.TestCase):
         self.assertEqual(v.gpu_result('Apple M3 Max', ['asahi-g15'])['status'], 'PASS')
         self.assertEqual(v.gpu_result('Apple M3 Max', [None])['status'], 'FAIL')
 
+    def test_aura_product_sku_keeps_exact_model_gate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);dmi=root/'sys/class/dmi/id';dmi.mkdir(parents=True)
+            (dmi/'product_name').write_text('MacBook Pro (14-inch, M3 Max, 14 CPU cores)')
+            (dmi/'product_sku').write_text('Mac15,10')
+            (root/'proc/device-tree').mkdir(parents=True)
+            (root/'proc/device-tree/compatible').write_bytes(b'apple,j514m\0apple,t6034\0')
+            (root/'proc/meminfo').write_text('MemTotal: 36800000 kB')
+            (root/'etc').mkdir();(root/'etc/os-release').write_text('ID=archarm')
+            with patch.object(v.os,'cpu_count',return_value=14), patch.object(v.platform,'machine',return_value='aarch64'), patch.object(v,'run',return_value='omarchy 4.6.1-1'):
+                self.assertEqual(v.hardware_gate(v.read_hardware(root))['status'],'VERIFIED')
+                (dmi/'product_sku').write_text('Mac15,11')
+                self.assertEqual(v.hardware_gate(v.read_hardware(root))['status'],'UNSUPPORTED')
+                (dmi/'product_name').write_text('Mac15,10')
+                self.assertEqual(v.hardware_gate(v.read_hardware(root))['status'],'UNKNOWN')
+
+    def test_aurora73_renderer_driver_pair(self):
+        self.assertEqual(v.gpu_result('Apple M3 Max (G15C B1)', ['aurora-g15'])['status'],'PASS')
+        self.assertEqual(v.gpu_result('llvmpipe', ['aurora-g15'])['status'],'FAIL')
+        self.assertEqual(v.gpu_result(None, ['aurora-g15'])['status'],'UNKNOWN')
+
     def test_disconnected_external_is_ok(self):
         drm = {'eDP-1':'connected','DP-1':'disconnected','DP-2':'disconnected'}
         monitors = [{'name':'eDP-1','width':3024,'height':1964,'refreshRate':120.0,'disabled':False}]

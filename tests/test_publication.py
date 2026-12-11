@@ -20,6 +20,14 @@ class PublicationTests(unittest.TestCase):
         self.assertEqual([],audit.findings(path,known))
         self.assertIn('uuid',audit.findings(path,unknown))
         self.assertIn('uuid',audit.findings('notes.md',known))
+    def test_aura_patch_allows_only_documented_synthetic_uuid(self):
+        fixture=('11111111'+'-2222-3333-4444-555555555555').encode()
+        host=('12345678'+'-1234-1234-1234-123456789abc').encode()
+        path='patches/aura-b18-t6034-external.patch'
+        self.assertEqual([],audit.findings(path,fixture))
+        self.assertIn('uuid',audit.findings(path,host))
+        self.assertIn('uuid',audit.findings('notes.md',fixture))
+
     def test_agent_workflows_have_distinct_gates(self):
         install=(ROOT/'prompts/install.md').read_text();update=(ROOT/'prompts/update.md').read_text()
         for text in [install,update]:

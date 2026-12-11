@@ -1,0 +1,20 @@
+--- a/PKGBUILD
++++ b/PKGBUILD
+@@ -12,7 +12,7 @@
+ # 7.3.0.aurora10 and 7.3.0.aurora9. The kernel release is 7.3.0-11-1-ARCH.
+ _auroraver=7.3.0
+ _aurorarel=11
+-pkgrel=1
++pkgrel=1.1
+ 
+ # Immutable pin on omacom/linux-aurora, tag aurora-7.3.0-11 (branch
+ # carry/aurora-7.3.0-11): aurora-7.3.0-10 (981d03b3f090) plus
+@@ -67,7 +67,7 @@
+ # J514M 30-core check, and the T6034 g15_accept_text_prefix opt-in). Each carry drops out when an intake contains its upstream
+ # merge. The GPU driver is named "aurora", so it needs the matching
+ # mesa-aurora.
+-_commit=1a7ab9adbe321f7491ca94cb550efcf697375a3e
++_commit=f02466c74a1bd4336c33e996a5bd51801dd7fd72
+ 
+ # 7.3 kernels require aura (not legacy m1n1-aurora or asahi-alarm's m1n1) so
+ # Stage 2 populates apple,speaker-config and the 7.3 DT handoff properties.

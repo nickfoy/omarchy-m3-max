@@ -1,0 +1,94 @@
+{
+  "linux-aurora": {
+    "recipe_patch": "linux-aurora-73-repair-recipe.patch",
+    "recipe_patch_sha256": "fb3e6426e57a4cb4c91e14b28c15511c330aa270a46acd1850a2f1264c86d2bf",
+    "prepared_pkgbuild_sha256": "94493ae157efd33b9151395acbeb3c71ab4a9a7118286d37ab50f4db53829414"
+  },
+  "aura": {
+    "recipe_patch": "aura-73-repair-recipe.patch",
+    "recipe_patch_sha256": "b2afd14a3830b537c7bb0931555ccbe4bb4f84320c05a07c5246d2408cfe49c0",
+    "prepared_pkgbuild_sha256": "d6a32d77f6c11afc0243a81d7c2abb88e3a040236113fc2c8147ed4128939036"
+  },
+  "status": "BOOTED: Samsung output owner-confirmed; limited runtime validation passed; baseline not promoted",
+  "kernel_source": "f02466c74a1bd4336c33e996a5bd51801dd7fd72",
+  "aura_base": "bddf45414bcf6b0245da67db8477ef111ad3df29",
+  "aura_patch_sha256": "6e0ade4a219718b8f1ac2f6ad5099a6582778dde83fab9b4f67a8f8d05b347b7",
+  "upstream_recipe_revisions": {
+    "linux-aurora": "1c1143f503d0a240b25959d339f812978c50f3fd",
+    "aura": "f896391b220489889b147afcaee7871da7da2eb4"
+  },
+  "artifacts": [
+    {
+      "file": "linux-aurora-7.3.0.aurora11-1.1-aarch64.pkg.tar.xz",
+      "sha256": "ebb151bffcc2518248d1b954038ebf3ed631bda282bea76fc5a42a6382bc0398"
+    },
+    {
+      "file": "linux-aurora-headers-7.3.0.aurora11-1.1-aarch64.pkg.tar.xz",
+      "sha256": "bd7d080cf4bd37c4d4eb7763107b50099de1f0673811f5ad38035867e414e362"
+    },
+    {
+      "file": "aura-1.0.0b18.r20261203-2.1-aarch64.pkg.tar.xz",
+      "sha256": "78e981b24c99a32db9307c4e2e2e1630f0ac251a8f6b11f0a0645517aa083390"
+    }
+  ],
+  "validation": {
+    "kernel_native_build": "PASS",
+    "aura_native_build": "PASS",
+    "aura_focused_tests": {
+      "passed": 280,
+      "expected_failure": 1
+    },
+    "aura_production_sanitizer_harness": "PASS, both actual T6034 external publishers and refusal cases",
+    "kernel_host_suites_passed": 8,
+    "effective_config_diff_from_running": 0,
+    "public_recipe_deltas_hash_checks": "PASS",
+    "independent_source_and_artifact_review": "PASS after corrections",
+    "runtime_hardware": "PASS: limited boot/GPU/Samsung checks; hotplug and suspend not tested",
+    "installed": true,
+    "baseline_promoted": false
+  },
+  "installation": {
+    "owner_approved": true,
+    "fresh_boot_esp_package_database_config_backup": "PASS: archive entry and checksum checks before pacman",
+    "root_snapshot_created": true,
+    "next_boot_check": "PASS",
+    "external_opt_in_preserved": true,
+    "sleep_masks_and_lid_policy_preserved": true,
+    "running_kernel_before_reboot": "7.3.0-11-1-ARCH",
+    "baseline_promoted": false
+  },
+  "runtime": {
+    "kernel_release": "7.3.0-11-1.1-ARCH",
+    "aura_stage2": "1.0.0b18-gbddf4541-j514m-ext1",
+    "hardware_gate": "VERIFIED",
+    "gpu_verifier": "PASS",
+    "renderer": "Apple M3 Max (G15C B1)",
+    "render_driver": "aurora-g15",
+    "display_verifier": "PASS",
+    "external": {
+      "connector": "DP-3",
+      "make": "Samsung Electric Company",
+      "model": "C49J89x",
+      "width": 3840,
+      "height": 1080,
+      "refresh_hz": 119.974,
+      "scale": 1.25,
+      "picture": "PASS: owner confirmed"
+    },
+    "lid_closed": true,
+    "internal": {
+      "connector": "eDP-1",
+      "selected_width": 3024,
+      "selected_height": 1964,
+      "selected_refresh_hz": 120.0,
+      "scale": 2,
+      "disabled": true,
+      "note": "Intentional clamshell state, not new lit-panel validation"
+    },
+    "sleep_masks": "all five preserved",
+    "hotplug": "not retested",
+    "suspend_resume": "not tested; remains disabled",
+    "presentation_fps": "not measured",
+    "baseline_promoted": false
+  }
+}
