@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import struct
 import subprocess
 import tarfile
@@ -44,7 +45,12 @@ def read_hardware(root=Path('/')):
     os_id=next((line.split('=',1)[1].strip(chr(34)) for line in release.splitlines() if line.startswith('ID=')),None)
     package=run(['pacman','-Q','omarchy'])
     omarchy_version=package.strip().split(' ',1)[1] if package and package.startswith('omarchy ') else None
-    return dict(os_id=os_id,omarchy_version=omarchy_version,model_identifier=read(root/'sys/class/dmi/id/product_name'),
+    # Aura publishes the Apple identifier in product_sku; older loaders use product_name.
+    name=read(root/'sys/class/dmi/id/product_name')
+    sku=read(root/'sys/class/dmi/id/product_sku')
+    identifiers=[value for value in (name,sku) if value and re.fullmatch(r'Mac[0-9]+,[0-9]+',value)]
+    model=identifiers[0] if identifiers and len(set(identifiers))==1 else None
+    return dict(os_id=os_id,omarchy_version=omarchy_version,model_identifier=model,
                 compatible=[x for x in compatible.split('\0') if x] if compatible else [],
                 architecture=platform.machine(), cpu_cores=os.cpu_count(), memory_gib=memory)
 
@@ -130,7 +136,7 @@ def gpu_result(renderer, drivers):
         return result('FAIL', *evidence, 'No bound render-node driver.', **fields)
     if not renderer:
         return result('UNKNOWN', *evidence, 'Live renderer unavailable.', **fields)
-    if 'Apple M3 Max' in renderer and 'asahi-g15' in drivers:
+    if 'Apple M3 Max' in renderer and {'asahi-g15','aurora-g15'}.intersection(drivers):
         return result('PASS', *evidence, **fields)
     return result('UNKNOWN', *evidence, 'Renderer and driver do not establish the expected pair.', **fields)
 

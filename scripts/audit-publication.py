@@ -39,6 +39,9 @@ def findings(path,data):
         if name=='uuid' and path=='patches/linux-aurora-j514m-panel.patch':
             fixtures=firmware_ids | {'F493F03E'+'-CC40-3D89-9A08-5F259BA2B247'}
             matches=[v for v in matches if v.upper() not in fixtures]
+        # Reviewed negative-test UUID, intentionally synthetic; never a host identity.
+        if name=='uuid' and path=='patches/aura-b18-t6034-external.patch':
+            matches=[v for v in matches if v != '11111111'+'-2222-3333-4444-555555555555']
         if matches:result.append(name)
     # This manifest is generated exclusively from pacman name/version fields.
     # Dotted package versions are not network endpoints.

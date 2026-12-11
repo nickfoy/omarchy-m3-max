@@ -67,3 +67,7 @@ Upstream driver and bootloader work is credited in the [artifact-by-artifact att
 Built-in keyboard illumination is verified using Omarchy’s existing **Ctrl + display-brightness up/down** shortcuts; see [keyboard-backlight troubleshooting](docs/troubleshooting.md#macbook-keyboard-backlight). No additional patch is needed.
 
 The built-in webcam is verified at **1920×1080, approximately 30 fps**, including an owner-confirmed live preview; see [camera verification](docs/troubleshooting.md#built-in-webcam). Browser/video-call integration remains untested.
+
+## External display regression after Aurora 7.3 updates
+
+The December Aura/kernel migration replaced the locally patched November stack. A [matched 7.3 repair candidate](docs/aurora73-display-repair.md) is under review; it is not installed or a promoted baseline. Do not downgrade only the kernel or expect a monitor rule to fix missing bootloader handoffs.

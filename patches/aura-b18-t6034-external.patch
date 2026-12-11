@@ -1,0 +1,685 @@
+--- a/src/kboot_display_handoff.c
++++ b/src/kboot_display_handoff.c
+@@ -273,7 +273,7 @@
+     bool describe;      /* log the ADT values the handoff and the device tree need */
+     bool adt_psreg;     /* the display power state is what /arm-io/dcp's ADT clock-gates name */
+     bool fw25;          /* exact J613 25G83 profile */
+-    bool ext;           /* T6030 dcpextN memory and dispextN DART handoffs */
++    bool ext;           /* dcpextN memory and dispextN DART handoffs (see dcpext6_socs[]) */
+     bool chip_gate;     /* nothing at all unless chip_id is .chip and the ADT describes the
+                            display block (dcp6_adt_describes()) */
+     bool any_uuid;      /* no image pinned: the running image's ADT uuid is published */
+@@ -477,6 +477,7 @@
+     .log_streams = true,
+     .fws = dcp_fws_t6034,
+     .nfws = ARRAY_SIZE(dcp_fws_t6034),
++    .ext = true, /* dcpext0/1, opt-in by aurora,t6034-dcpext / -dispext */
+ };
+ 
+ /*
+@@ -2795,11 +2796,15 @@
+  * only if the ADT has it and the device tree describes it (alias dcpext1); otherwise it is
+  * skipped and nothing changes. Each
+  * handoff is its own transaction, so a refused dcpext1 leaves dcpext0's in place.
++ *
++ * T6034 (M3 Max 14-core: J514M, J516M): the same handoff for dcpext0 and dcpext1 at the T6034
++ * addresses, armed by aurora,t6034-dcpext / aurora,t6034-dispext (see dcpext6_socs[]). Each ADT
++ * nub has the T6030 four-segment layout and shares the panel's __TEXT. The marker and scanout
++ * names stay the T6030 ones: they name the handoff protocol the kernel checks, not the SoC.
+  */
+ #define DCPEXT6_MARKER  "apple,t6030-dcpext-memory-ready"
+ #define DCPEXT6_SEGS    4
+ #define DISPEXT6_MARKER "apple,t6030-dispext-handoff"
+-#define DISPEXT6_PMGR   0x350700000UL /* PMGR base of the dispextN_cpu power states */
+ 
+ struct dcpext6_inst {
+     const char *name;     /* log name */
+@@ -2874,8 +2879,106 @@
+     },
+ };
+ 
++/*
++ * T6034 (J514M/J516M) external display processors from the ADT (arm-io ranges applied): dcpext0
++ * sits 0x8000_0000 below the panel's DCP and dcpext1 sits at 0x4_4ac0_0000. Each dart-dispextN
++ * shares its interrupt with dart-dcpextN, as on T6030. DISPEXTn-CPU-V is a virtual ADT gate; the
++ * real CPU power state is DISPEXTn_CPU in the second PMGR (0x2_9280_0000).
++ */
++static const struct dcpext6_inst dcpext6_insts_t6034[] = {
++    {
++        .name = "dcpext",
++        .alias = "dcpext0",
++        .adt_dcp = "/arm-io/dcpext0",
++        .adt_nub = "/arm-io/dcpext0/iop-dcpext0-nub",
++        .adt_dart = "/arm-io/dart-dcpext0",
++        .adt_disp = "/arm-io/dart-dispext0",
++        .resv = "dcpext0",
++        .coproc = 0x306c00000UL,
++        .dart = 0x30530c000UL,
++        .dcp_path = "/soc/dcp@306c00000",
++        .disp = "dispext0",
++        .disp_dart = 0x305304000UL,
++        .disp_reg1 = 0x305300000UL,
++        .disp_irq = 1047,
++        .dart_name = "iommu@305304000",
++        .dart_path = "/soc/iommu@305304000",
++        .scanout_path = "/soc/dcp@306c00000/scanout",
++        .ps_reg = 0x4a8,
++        .ps_path = "/soc/power-management@292800000/power-controller@4a8",
++        .ps_label = "dispext0_cpu",
++        .log = "",
++    },
++    {
++        .name = "dcpext1",
++        .alias = "dcpext1",
++        .optional = true,
++        .adt_dcp = "/arm-io/dcpext1",
++        .adt_nub = "/arm-io/dcpext1/iop-dcpext1-nub",
++        .adt_dart = "/arm-io/dart-dcpext1",
++        .adt_disp = "/arm-io/dart-dispext1",
++        .resv = "dcpext1",
++        .coproc = 0x44ac00000UL,
++        .dart = 0x44930c000UL,
++        .dcp_path = "/soc/dcp@44ac00000",
++        .disp = "dispext1",
++        .disp_dart = 0x449304000UL,
++        .disp_reg1 = 0x449300000UL,
++        .disp_irq = 1083,
++        .dart_name = "iommu@449304000",
++        .dart_path = "/soc/iommu@449304000",
++        .scanout_path = "/soc/dcp@44ac00000/scanout",
++        .ps_reg = 0x4f8,
++        .ps_path = "/soc/power-management@292800000/power-controller@4f8",
++        .ps_label = "dispext1_cpu",
++        .log = "dispext1: ",
++    },
++};
++
++/* What differs between the SoCs whose external processors are handed off */
++struct dcpext6_soc {
++    u32 chip;
++    const char *mem_flag, *disp_flag; /* /chosen flags arming the handoffs */
++    u64 pmgr;                         /* PMGR base of the dispextN_cpu power states */
++    const char *pwrstate_compat;
++    const char *dart_compat; /* the display DART's first compatible, before apple,t8110-dart */
++    u32 aic_cells;           /* #interrupt-cells of the AIC */
++    const struct dcpext6_inst *insts;
++    size_t ninsts;
++};
++
++static const struct dcpext6_soc dcpext6_socs[] = {
++    {
++        .chip = T6030,
++        .mem_flag = "aurora,t6030-dcpext",
++        .disp_flag = "aurora,t6030-dispext",
++        .pmgr = 0x350700000UL,
++        .pwrstate_compat = "apple,t6030-pmgr-pwrstate",
++        .dart_compat = "apple,t6030-dart",
++        .aic_cells = 3,
++        .insts = dcpext6_insts,
++        .ninsts = ARRAY_SIZE(dcpext6_insts),
++    },
++    {
++        .chip = T6034,
++        .mem_flag = "aurora,t6034-dcpext",
++        .disp_flag = "aurora,t6034-dispext",
++        .pmgr = 0x292800000UL,
++        .pwrstate_compat = "apple,t6031-pmgr-pwrstate",
++        .dart_compat = "apple,t6031-dart",
++        .aic_cells = 4,
++        .insts = dcpext6_insts_t6034,
++        .ninsts = ARRAY_SIZE(dcpext6_insts_t6034),
++    },
++};
++
++/* This boot's entry of dcpext6_socs[], set by dcpext6_handoffs() */
++static const struct dcpext6_soc *dcpext6;
++
+ static int dcpext6_publish(void *dt, const struct dcpext6_inst *inst)
+ {
++    if (!dcpext6 || chip_id != dcpext6->chip)
++        return -1;
+     const char *alias = inst->alias;
+     const u32 flags[DCPEXT6_SEGS] = {SEG_FLAGS_TEXT, SEG_FLAGS_DATA, SEG_FLAGS_OSLOG,
+                                      SEG_FLAGS_HEAP};
+@@ -2883,10 +2986,13 @@
+     int node = dcp6_alias_path(dt, alias, path, sizeof(path));
+     if (node < 0 || dcp6_status_disabled(dt, node, alias) || dcp6_cells_2_2(dt, node, alias))
+         return -1;
+-    int panel = fdt_path_offset(dt, "dcp");
+-    if (panel < 0 || !fdt_getprop(dt, panel, dcp6.soc->marker, NULL))
++    int panel = fdt_path_offset(dt, "dcp"), ready_len = 0;
++    const fdt32_t *panel_ready = panel < 0 ? NULL :
++        fdt_getprop(dt, panel, dcp6.soc->marker, &ready_len);
++    if (!dcp6.fw || !dcp6.uuid[0] || !panel_ready || ready_len != sizeof(*panel_ready) ||
++        fdt32_ld(panel_ready) != 1)
+         bail("%s needs the validated panel handoff first\n", inst->name);
+-    if (chip_id != T6030 || os_firmware.version != V14_7)
++    if (os_firmware.version != V14_7)
+         return -1;
+     if (fdt_getprop(dt, node, "memory-region", NULL) || fdt_getprop(dt, node, DCPEXT6_MARKER, NULL))
+         bail("%s already has memory metadata\n", inst->name);
+@@ -2911,7 +3017,7 @@
+     const char *names = adt_getprop(adt, nub, "segment-names", &nameslen);
+     const char *uuid = adt_getprop(adt, nub, "uuid", &uuidlen);
+     if (nub < 0 || !ranges || seglen != DCPEXT6_SEGS * sizeof(*ranges) || !names || !uuid ||
+-        uuidlen != sizeof(DCP6_UUID) || memcmp(uuid, DCP6_UUID, sizeof(DCP6_UUID)) ||
++        uuidlen != strlen(dcp6.uuid) + 1 || memcmp(uuid, dcp6.uuid, uuidlen) ||
+         dcp6_adt_u32(nub, "pre-loaded", &loaded) || loaded != 1)
+         bail("%s firmware metadata invalid\n", inst->name);
+     if (!dcp6_seg_name_is(names, nameslen, 1, "__DATA") ||
+@@ -2993,7 +3099,7 @@
+     node = fdt_path_offset(dt, path);
+     if (node < 0 || fdt_setprop(dt, node, "memory-region", mr, sizeof(mr)) ||
+         fdt_setprop(dt, node, "memory-region-names", mr_names, sizeof(mr_names)) ||
+-        fdt_setprop_string(dt, node, "apple,firmware-uuid", DCP6_UUID) ||
++        fdt_setprop_string(dt, node, "apple,firmware-uuid", dcp6.uuid) ||
+         firmware_set_fdt(dt, node, "apple,firmware-version", dcp6_fw_release()) ||
+         firmware_set_fdt(dt, node, "apple,firmware-compat", dcp6_fw_release()) ||
+         fdt_setprop_u32(dt, node, DCPEXT6_MARKER, 1))
+@@ -3025,7 +3131,7 @@
+ {
+     const u32 sid[2] = {0, 4};
+     /* Do not access the external display aperture unless its CPU domain is on. */
+-    if ((read32(DISPEXT6_PMGR + inst->ps_reg) & 0xf0) != 0xf0)
++    if ((read32(dcpext6->pmgr + inst->ps_reg) & 0xf0) != 0xf0)
+         return -1;
+     if (!(read32(inst->disp_dart + DART_T8110_PROTECT) & DART_T8110_PROTECT_TTBR_TCR))
+         return -1;
+@@ -3049,6 +3155,8 @@
+ 
+ static int dispext6_publish(void *dt, const struct dcpext6_inst *inst)
+ {
++    if (!dcpext6 || chip_id != dcpext6->chip)
++        return -1;
+     struct dispext6_tables t;
+     const char *adt_path = inst->adt_disp;
+     const char *pt_names[2] = {"pt-region-0", "pt-region-4"};
+@@ -3058,7 +3166,7 @@
+     int a = adt_path_offset(adt, adt_path);
+     int ext = fdt_path_offset(dt, ext_path), len;
+     const fdt32_t *ready = ext < 0 ? NULL : fdt_getprop(dt, ext, DCPEXT6_MARKER, &len);
+-    if (chip_id != T6030 || os_firmware.version != V14_7 || a < 0 || ext < 0 || !ready ||
++    if (os_firmware.version != V14_7 || a < 0 || ext < 0 || !ready ||
+         len != 4 || fdt32_ld(ready) != 1 || dcp6_status_disabled(dt, ext, inst->alias) ||
+         fdt_path_offset(dt, inst->dart_path) != -FDT_ERR_NOTFOUND ||
+         fdt_path_offset(dt, inst->scanout_path) != -FDT_ERR_NOTFOUND)
+@@ -3095,7 +3203,7 @@
+     if (parent < 0 || !fdt_getprop(dt, parent, "interrupt-controller", NULL))
+         return -1;
+     prop = fdt_getprop(dt, parent, "#interrupt-cells", &len);
+-    if (!prop || len != 4 || fdt32_ld(prop) != 3)
++    if (!prop || len != 4 || fdt32_ld(prop) != dcpext6->aic_cells)
+         return -1;
+     prop = fdt_getprop(dt, fw, "power-domains", &len);
+     if (!prop || len != 4)
+@@ -3107,7 +3215,7 @@
+         memcmp(label, inst->ps_label, len))
+         return -1;
+     if (parent != fdt_path_offset(dt, inst->ps_path) ||
+-        fdt_node_check_compatible(dt, parent, "apple,t6030-pmgr-pwrstate"))
++        fdt_node_check_compatible(dt, parent, dcpext6->pwrstate_compat))
+         return -1;
+     prop = fdt_getprop(dt, parent, "#power-domain-cells", &len);
+     if (!prop || len != 4 || fdt32_ld(prop))
+@@ -3135,18 +3243,28 @@
+     }
+     int soc = fdt_path_offset(dt, "/soc");
+     int dart = fdt_add_subnode(dt, soc, inst->dart_name);
+-    const char compat[] = "apple,t6030-dart\0apple,t8110-dart";
++    char compat[48];
++    size_t compat_len = strlen(dcpext6->dart_compat) + 1;
++    memcpy(compat, dcpext6->dart_compat, compat_len);
++    memcpy(compat + compat_len, "apple,t8110-dart", sizeof("apple,t8110-dart"));
++    compat_len += sizeof("apple,t8110-dart");
+     const char names[] = "sid0-page-tables\0sid4-page-tables";
+     fdt64_t reg[] = {cpu_to_fdt64(inst->disp_dart), cpu_to_fdt64(0x4000)};
+     fdt64_t range[] = {cpu_to_fdt64(vm_base), cpu_to_fdt64(vm_size)};
+-    fdt32_t interrupts[] = {cpu_to_fdt32(0), cpu_to_fdt32(irq), cpu_to_fdt32(4)};
+-    if (dart < 0 || fdt_setprop(dt, dart, "compatible", compat, sizeof(compat)) ||
++    /* AIC_IRQ, then the die (T6034's four cells), the number and IRQ_TYPE_LEVEL_HIGH */
++    fdt32_t interrupts[4] = {cpu_to_fdt32(0), cpu_to_fdt32(0), cpu_to_fdt32(irq), cpu_to_fdt32(4)};
++    size_t irq_cells = dcpext6->aic_cells;
++    if (irq_cells == 3) {
++        interrupts[1] = cpu_to_fdt32(irq);
++        interrupts[2] = cpu_to_fdt32(4);
++    }
++    if (dart < 0 || fdt_setprop(dt, dart, "compatible", compat, compat_len) ||
+         fdt_setprop_string(dt, dart, "status", "disabled") ||
+         fdt_setprop_u32(dt, dart, "#iommu-cells", 1) ||
+         fdt_setprop(dt, dart, "reg", reg, sizeof(reg)) ||
+         fdt_setprop(dt, dart, "apple,dma-range", range, sizeof(range)) ||
+         fdt_setprop_u32(dt, dart, "interrupt-parent", aic) ||
+-        fdt_setprop(dt, dart, "interrupts", interrupts, sizeof(interrupts)) ||
++        fdt_setprop(dt, dart, "interrupts", interrupts, irq_cells * sizeof(*interrupts)) ||
+         fdt_setprop_u32(dt, dart, "power-domains", pd) ||
+         fdt_setprop(dt, dart, "memory-region", mr, sizeof(mr)) ||
+         fdt_setprop(dt, dart, "memory-region-names", names, sizeof(names)) ||
+@@ -3187,6 +3305,17 @@
+ {
+     int chosen = fdt_path_offset(dt, "/chosen"), len = 0;
+     const char *opt = chosen < 0 ? NULL : fdt_getprop(dt, chosen, name, &len);
++    if (!opt && chosen >= 0 && !strncmp(name, "aurora,", 7)) {
++        /* LEGACY-ASAHI(2027-02-28): a device tree built before the rename names the flag asahi,<x>
++         */
++        char legacy[64];
++        size_t n = strlen(name + 7);
++        if (n + 7 <= sizeof(legacy)) {
++            memcpy(legacy, "asahi,", 6);
++            memcpy(legacy + 6, name + 7, n + 1);
++            opt = fdt_getprop(dt, chosen, legacy, &len);
++        }
++    }
+     return opt && len == 2 && !memcmp(opt, "1", 2);
+ }
+ 
+@@ -3207,13 +3336,20 @@
+ /* dcpext0, then dcpext1; each processor's memory handoff before its display DART handoff */
+ static void dcpext6_handoffs(void *dt)
+ {
+-    bool disp = dcpext6_flag(dt, "asahi,t6030-dispext");
+-    bool mem = disp || dcpext6_flag(dt, "asahi,t6030-dcpext");
++    dcpext6 = NULL;
++    for (size_t i = 0; i < ARRAY_SIZE(dcpext6_socs) && !dcpext6; i++)
++        if (dcpext6_socs[i].chip == dcp6.soc->chip)
++            dcpext6 = &dcpext6_socs[i];
++    if (!dcpext6 || chip_id != dcpext6->chip)
++        return;
++
++    bool disp = dcpext6_flag(dt, dcpext6->disp_flag);
++    bool mem = disp || dcpext6_flag(dt, dcpext6->mem_flag);
+ 
+     if (!mem && !disp)
+         return;
+-    for (size_t i = 0; i < ARRAY_SIZE(dcpext6_insts); i++) {
+-        const struct dcpext6_inst *inst = &dcpext6_insts[i];
++    for (size_t i = 0; i < dcpext6->ninsts; i++) {
++        const struct dcpext6_inst *inst = &dcpext6->insts[i];
+         if (inst->optional && !dcpext6_present(dt, inst))
+             continue;
+         if (mem)
+--- a/tests/python/test_t6030_dispext_dependencies.py
++++ b/tests/python/test_t6030_dispext_dependencies.py
+@@ -14,29 +14,51 @@
+         start = source.index(signature)
+         return source[start:source.index("\n}", start) + 2] + "\n"
+ 
++    def region(first, last):
++        """The production declarations from first up to (not including) last."""
++        start = source.index(first)
++        return source[start:source.index(last, start)]
++
++    # The real per-SoC processor tables: T6030's two and T6034's two.
++    tables = region("struct dcpext6_inst {", "/* This boot's entry of dcpext6_socs[]")
++
+     run_c(tmp_path, "t6030-external-dependencies", r'''
+ #include <assert.h>
+ #include <stdbool.h>
++#include <stdint.h>
+ #include <string.h>
+ #include "libfdt.h"
+ #define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))
+-struct dcpext6_inst { bool optional; const char *alias; };
+-static const struct dcpext6_inst dcpext6_insts[] = {
+-    {false, "dcpext0"}, {true, "dcpext1"},
+-};
++typedef uint32_t u32;
++typedef uint64_t u64;
++enum { T6030 = 0x6030, T6034 = 0x6034, T8122 = 0x8122 };
++static unsigned int chip_id;
++struct dcp_soc { unsigned int chip; };
++static struct { const struct dcp_soc *soc; } dcp6;
++static const struct dcp_soc soc_t6030 = {T6030}, soc_t6034 = {T6034}, soc_t8122 = {T8122};
++''' + tables + r'''
++static const struct dcpext6_soc *dcpext6;
++static const char *mem_name = "aurora,t6030-dcpext", *disp_name = "aurora,t6030-dispext";
+ static unsigned char blob[8192];
+ static void *dt = blob;
+-static int reject_memory, calls[4], ncalls;
++#define MAX_INSTS 2
++static int reject_memory, calls[2 * MAX_INSTS], ncalls;
+ 
+ static bool dcpext6_present(void *tree, const struct dcpext6_inst *inst)
+ {
+     return fdt_get_alias(tree, inst->alias) != NULL;
++}
++/* The processor's index in this boot's table; the handoffs must walk that table. */
++static int dcpext6_index(const struct dcpext6_inst *inst)
++{
++    assert(dcpext6 && inst >= dcpext6->insts && inst < dcpext6->insts + dcpext6->ninsts);
++    return inst - dcpext6->insts;
+ }
+ /* Reservation/validation boundaries: failed memory publication leaves no marker. */
+ static void dcpext6_handoff(void *tree, const struct dcpext6_inst *inst)
+ {
+-    int index = inst - dcpext6_insts;
+-    assert(ncalls < 4);
++    int index = dcpext6_index(inst);
++    assert(ncalls < 2 * MAX_INSTS);
+     calls[ncalls++] = 2 * index;
+     if (index != reject_memory)
+         assert(!fdt_setprop_u32(tree, fdt_path_offset(tree, inst->alias),
+@@ -44,8 +66,8 @@
+ }
+ static void dispext6_handoff(void *tree, const struct dcpext6_inst *inst)
+ {
+-    int index = inst - dcpext6_insts;
+-    assert(ncalls < 4);
++    int index = dcpext6_index(inst);
++    assert(ncalls < 2 * MAX_INSTS);
+     calls[ncalls++] = 2 * index + 1;
+     int node = fdt_path_offset(tree, inst->alias);
+     if (fdt_getprop(tree, node, "memory-ready", NULL))
+@@ -53,19 +75,26 @@
+ }
+ ''' + function("static bool dcpext6_flag(") +
+         function("static void dcpext6_handoffs(") + r'''
+-static void world(const char *memory, const char *display, bool ext1, int reject)
+-{
++static const char *const names[MAX_INSTS] = {"dcpext0", "dcpext1"};
++
++/* A device tree with dcpext0..dcpext<nexts - 1> and their aliases. */
++static void world(const char *memory, const char *display, int nexts, int reject)
++{
++    assert(nexts >= 1 && nexts <= MAX_INSTS);
+     assert(!fdt_create_empty_tree(dt, sizeof(blob)));
+     int chosen = fdt_add_subnode(dt, 0, "chosen");
+     assert(chosen >= 0);
+-    if (memory) assert(!fdt_setprop_string(dt, chosen, "asahi,t6030-dcpext", memory));
+-    if (display) assert(!fdt_setprop_string(dt, chosen, "asahi,t6030-dispext", display));
+-    assert(fdt_add_subnode(dt, 0, "dcpext0") >= 0);
+-    if (ext1) assert(fdt_add_subnode(dt, 0, "dcpext1") >= 0);
++    if (memory) assert(!fdt_setprop_string(dt, chosen, mem_name, memory));
++    if (display) assert(!fdt_setprop_string(dt, chosen, disp_name, display));
++    for (int i = 0; i < nexts; i++)
++        assert(fdt_add_subnode(dt, 0, names[i]) >= 0);
+     int aliases = fdt_add_subnode(dt, 0, "aliases");
+     assert(aliases >= 0);
+-    assert(!fdt_setprop_string(dt, aliases, "dcpext0", "/dcpext0"));
+-    if (ext1) assert(!fdt_setprop_string(dt, aliases, "dcpext1", "/dcpext1"));
++    for (int i = 0; i < nexts; i++) {
++        char path[16] = "/";
++        strcat(path, names[i]);
++        assert(!fdt_setprop_string(dt, aliases, names[i], path));
++    }
+     reject_memory = reject;
+     ncalls = 0;
+     dcpext6_handoffs(dt);
+@@ -75,30 +104,97 @@
+     int node = fdt_path_offset(dt, alias);
+     return node >= 0 && fdt_getprop(dt, node, property, NULL);
+ }
++/* The SoC being booted and the /chosen flags world() writes. */
++static void use(const struct dcp_soc *soc, const char *memory, const char *display)
++{
++    dcp6.soc = soc;
++    chip_id = soc->chip;
++    mem_name = memory;
++    disp_name = display;
++}
+ int main(void)
+ {
+-    world(NULL, NULL, true, -1);
+-    assert(ncalls == 0);
+-    world("0", "01", true, -1);
+-    assert(ncalls == 0);
+-    world("1", NULL, true, -1);
++    use(&soc_t6030, "aurora,t6030-dcpext", "aurora,t6030-dispext");
++    world(NULL, NULL, 2, -1);
++    assert(ncalls == 0);
++    world("0", "01", 2, -1);
++    assert(ncalls == 0);
++    world("1", NULL, 2, -1);
++    assert(dcpext6 == &dcpext6_socs[0] && dcpext6->insts == dcpext6_insts);
+     assert(ncalls == 2 && calls[0] == 0 && calls[1] == 2);
+     assert(has("dcpext0", "memory-ready") && has("dcpext1", "memory-ready"));
+     assert(!has("dcpext0", "display-ready") && !has("dcpext1", "display-ready"));
+-    world(NULL, "1", true, -1); /* J514S DT: only the display flag is present. */
++    world(NULL, "1", 2, -1); /* J514S DT: only the display flag is present. */
+     assert(has("dcpext0", "display-ready") && has("dcpext1", "display-ready"));
+     assert(ncalls == 4);
+     for (int i = 0; i < 4; i++) assert(calls[i] == i);
+-    world("0", "1", false, -1);
++    world("0", "1", 1, -1);
+     assert(ncalls == 2 && calls[0] == 0 && calls[1] == 1);
+     assert(has("dcpext0", "display-ready") && !has("dcpext1", "display-ready"));
+-    world("1", "1", true, -1);
++    world("1", "1", 2, -1);
+     assert(ncalls == 4 && has("dcpext1", "display-ready"));
+-    world(NULL, "1", true, 0);
++    world(NULL, "1", 2, 0);
+     assert(!has("dcpext0", "memory-ready") && !has("dcpext0", "display-ready"));
+     assert(has("dcpext1", "display-ready"));
+-    world(NULL, "1", true, 1);
+-    assert(has("dcpext0", "display-ready") && !has("dcpext1", "display-ready"));
++    world(NULL, "1", 2, 1);
++    assert(has("dcpext0", "display-ready") && !has("dcpext1", "display-ready"));
++    /* A J514S DT built before the rename names the switch asahi,t6030-dispext (LEGACY-ASAHI(2027-02-28)). */
++    use(&soc_t6030, "asahi,t6030-dcpext", "asahi,t6030-dispext");
++    world(NULL, "1", 2, -1);
++    assert(has("dcpext0", "display-ready") && has("dcpext1", "display-ready"));
++    assert(ncalls == 4);
++    world(NULL, "0", 2, -1);
++    assert(ncalls == 0);
++
++    /*
++     * T6034 is armed by its own flags and walks its own two processors, with the same
++     * memory-before-DART order for each.
++     */
++    use(&soc_t6034, "aurora,t6034-dcpext", "aurora,t6034-dispext");
++    world(NULL, "1", 2, -1);
++    assert(dcpext6 == &dcpext6_socs[1] && dcpext6->insts == dcpext6_insts_t6034);
++    assert(dcpext6->ninsts == 2);
++    assert(ncalls == 4);
++    for (int i = 0; i < 4; i++) assert(calls[i] == i);
++    assert(has("dcpext0", "display-ready") && has("dcpext1", "display-ready"));
++    world("1", NULL, 2, -1);
++    assert(ncalls == 2 && calls[0] == 0 && calls[1] == 2);
++    assert(has("dcpext0", "memory-ready") && has("dcpext1", "memory-ready"));
++    assert(!has("dcpext0", "display-ready") && !has("dcpext1", "display-ready"));
++    /* dcpext1 is optional: only the processors the device tree has are handed off. */
++    world(NULL, "1", 1, -1);
++    assert(ncalls == 2 && calls[0] == 0 && calls[1] == 1);
++    assert(has("dcpext0", "display-ready") && !has("dcpext1", "display-ready"));
++    /* A refused processor keeps its own DART and leaves the other's in place. */
++    world(NULL, "1", 2, 0);
++    assert(!has("dcpext0", "memory-ready") && !has("dcpext0", "display-ready"));
++    assert(has("dcpext1", "display-ready"));
++    world(NULL, "1", 2, 1);
++    assert(has("dcpext0", "display-ready") && !has("dcpext1", "display-ready"));
++    /* Pre-rename asahi,t6034-dispext fallback (LEGACY-ASAHI(2027-02-28)). */
++    use(&soc_t6034, "asahi,t6034-dcpext", "asahi,t6034-dispext");
++    world(NULL, "1", 2, -1);
++    assert(has("dcpext0", "display-ready") && has("dcpext1", "display-ready"));
++    assert(ncalls == 4);
++
++    /* Each SoC ignores the other's flags. */
++    use(&soc_t6034, "aurora,t6030-dcpext", "aurora,t6030-dispext");
++    world("1", "1", 2, -1);
++    assert(ncalls == 0);
++    use(&soc_t6030, "aurora,t6034-dcpext", "aurora,t6034-dispext");
++    world("1", "1", 2, -1);
++    assert(ncalls == 0);
++
++    /* A chip_id mismatch with dcp6.soc hands nothing off. */
++    use(&soc_t6034, "aurora,t6034-dcpext", "aurora,t6034-dispext");
++    chip_id = T6030;
++    world("1", "1", 2, -1);
++    assert(ncalls == 0);
++
++    /* A SoC without external processors hands nothing off. */
++    use(&soc_t8122, "aurora,t6030-dcpext", "aurora,t6030-dispext");
++    world("1", "1", 2, -1);
++    assert(!dcpext6 && ncalls == 0);
+     return 0;
+ }
+ ''')
+--- a/tests/t8122_display_host.c
++++ b/tests/t8122_display_host.c
+@@ -685,6 +685,92 @@
+     poke32(DART_DISP0 + 0x1400, ttbr_of(p0.lo));
+     poke32(DART_DISP0 + 0x1000 + 4 * 4, 1);
+     poke32(DART_DISP0 + 0x1400 + 4 * 4, ttbr_of(p4.lo));
++}
++
++
++/* Full production external publishers: both T6034 processors, with empty locked display DARTs. */
++static void world_t6034_external(void *dt, bool wrong_image)
++{
++    const u64 coproc[] = {0x306c00000ULL, 0x44ac00000ULL};
++    const u64 dart[] = {0x30530c000ULL, 0x44930c000ULL};
++    const u64 display[] = {0x305304000ULL, 0x449304000ULL};
++    int aic = fdt_path_offset(dt, "/soc/interrupt-controller@2d0000000");
++    fdt_setprop_u32(dt, aic, "#interrupt-cells", 4);
++    u32 aic_ph = fdt_get_phandle(dt, aic);
++    int pmgr = fdt_add_subnode(dt, fdt_path_offset(dt, "/soc"), "power-management@292800000");
++    (void)pmgr;
++    region_add(0x292800000ULL, 0x1000);
++    for (int i = 0; i < 2; i++) {
++        char path[96], name[64];
++        struct seg ext[4] = {
++            segs[0],
++            {TB + 0x281000000ULL + i * 0x100000ULL, 0x10000, TB + 0x80000000, 0x8000, 0},
++            {TB + 0x24c4000ULL + i * 0x20000ULL, 0x18000,
++             TB + 0x24c4000ULL + i * 0x20000ULL, 0x20000, 0xa},
++            {TB + 0x281800000ULL + i * 0x100000ULL, ~0ULL, TB + 0xc0000000, 0x40000, 2},
++        };
++        snprintf(path, sizeof(path), "/arm-io/dcpext%d/iop-dcpext%d-nub", i, i);
++        prop_set(path, "segment-ranges", ext, sizeof(ext));
++        prop_str(path, "segment-names", "__TEXT;__DATA;__OS_LOG;unknown");
++        prop_str(path, "uuid", wrong_image ? "11111111-2222-3333-4444-555555555555" : T6034_UUID_14_7);
++        prop_u32(path, "pre-loaded", 1);
++        snprintf(path, sizeof(path), "/arm-io/dcpext%d", i);
++        reg_add(path, coproc[i], 0x4000);
++        snprintf(path, sizeof(path), "/arm-io/dart-dcpext%d", i);
++        reg_add(path, dart[i], 0x4000);
++        snprintf(path, sizeof(path), "/arm-io/dart-dispext%d", i);
++        reg_add(path, display[i], 0x4000);
++        reg_add(path, display[i] - 0x4000, 0x4000);
++        prop_u32(path, "interrupts", i ? 1083 : 1047);
++        prop_u64(path, "vm-base", TB);
++        prop_u64(path, "vm-size", 0x1000000000ULL);
++        region_add(display[i], 0x4000);
++        poke32(display[i] + 0x200, 1);
++        for (int j = 0; j < 2; j++) {
++            u64 lo = TB + 0x2f1000000ULL + i * 0x100000ULL + j * 0x10000ULL;
++            char prop[32];
++            snprintf(prop, sizeof(prop), "pt-region-%d", j ? 4 : 0);
++            prop_pair(path, prop, lo, lo + 0x10000);
++            region_add(lo, 0x10000);
++            poke32(display[i] + 0x1000 + 4 * (j ? 4 : 0), 1);
++            poke32(display[i] + 0x1400 + 4 * (j ? 4 : 0), ttbr_of(lo));
++        }
++        u32 ps = i ? 0x4f8 : 0x4a8;
++        poke32(0x292800000ULL + ps, 0xff);
++        snprintf(name, sizeof(name), "power-controller@%x", ps);
++        int parent = fdt_path_offset(dt, "/soc/power-management@292800000");
++        int pd = fdt_add_subnode(dt, parent, name);
++        fdt_setprop_string(dt, pd, "compatible", "apple,t6031-pmgr-pwrstate");
++        fdt_setprop_u32(dt, pd, "#power-domain-cells", 0);
++        snprintf(name, sizeof(name), "dispext%d_cpu", i);
++        fdt_setprop_string(dt, pd, "label", name);
++        fdt32_t psreg[] = {cpu_to_fdt32(ps), cpu_to_fdt32(4)};
++        fdt_setprop(dt, pd, "reg", psreg, sizeof(psreg));
++        fdt_setprop_u32(dt, pd, "phandle", 90 + i);
++        snprintf(name, sizeof(name), "iommu@%llx", (unsigned long long)dart[i]);
++        int d = fdt_add_subnode(dt, fdt_path_offset(dt, "/soc"), name);
++        fdt64_t reg[] = {cpu_to_fdt64(dart[i]), cpu_to_fdt64(0x4000)};
++        fdt64_t range[] = {cpu_to_fdt64(TB), cpu_to_fdt64(0x1000000000ULL)};
++        fdt_setprop_string(dt, d, "compatible", "apple,t8110-dart");
++        fdt_setprop_u32(dt, d, "#iommu-cells", 1);
++        fdt_setprop(dt, d, "reg", reg, sizeof(reg));
++        fdt_setprop(dt, d, "apple,dma-range", range, sizeof(range));
++        fdt_setprop_string(dt, d, "status", "disabled");
++        fdt_setprop_u32(dt, d, "phandle", 80 + i);
++        fdt_setprop_u32(dt, d, "interrupt-parent", aic_ph);
++        fdt_setprop_u32(dt, d, "power-domains", 90 + i);
++        snprintf(name, sizeof(name), "dcp@%llx", (unsigned long long)coproc[i]);
++        int e = fdt_add_subnode(dt, fdt_path_offset(dt, "/soc"), name);
++        reg[0] = cpu_to_fdt64(coproc[i]);
++        fdt_setprop(dt, e, "reg", reg, sizeof(reg));
++        fdt32_t iommu[] = {cpu_to_fdt32(80 + i), cpu_to_fdt32(5)};
++        fdt_setprop(dt, e, "iommus", iommu, sizeof(iommu));
++        fdt_setprop_string(dt, e, "status", "disabled");
++        snprintf(path, sizeof(path), "/soc/%s", name);
++        snprintf(name, sizeof(name), "dcpext%d", i);
++        fdt_setprop_string(dt, fdt_path_offset(dt, "/aliases"), name, path);
++    }
++    fdt_setprop_string(dt, fdt_path_offset(dt, "/chosen"), "asahi,t6034-dispext", "1");
+ }
+ 
+ /* ---- checks ---- */
+@@ -1057,8 +1143,12 @@
+     fw25 = !t6030 && !t6034 && !fw27 && getenv("J613_25G83") != NULL;
+     struct opts o = {0};
+     bool publish = true;
++    bool external = t6034 && (!strcmp(sc, "external-publish") || !strcmp(sc, "external-wrong-image"));
++    bool external_wrong = external && !strcmp(sc, "external-wrong-image");
+     config_lost = lost_cfg;
+-    if (!strcmp(sc, "unarmed")) {
++    if (external) {
++        o.armed = true;
++    } else if (!strcmp(sc, "unarmed")) {
+         publish = false;
+     } else if (!strcmp(sc, "publish") || !strcmp(sc, "contract-selftest") ||
+                !strcmp(sc, "publish-27_2")) {
+@@ -1181,6 +1271,9 @@
+     if (m3_defaults_off)
+         fdt_setprop_string(dt, fdt_path_offset(dt, "/chosen"), "asahi,m3-defaults", "0");
+ 
++    if (external)
++        world_t6034_external(dt, external_wrong);
++
+     printf("== %s\n", sc);
+     fflush(stdout);
+     int ret = dt_set_display_handoff(dt);
+@@ -1217,6 +1310,39 @@
+         } else {
+             check(!marker && (dcp < 0 || !fdt_getprop(dt, dcp, "memory-region", NULL)),
+                   "T6034 refused: no marker, no memory-region");
++        }
++
++        if (external) {
++            for (int i = 0; i < 2; i++) {
++                char alias[16], path[96];
++                snprintf(alias, sizeof(alias), "dcpext%d", i);
++                int ext = fdt_path_offset(dt, alias), n;
++                const fdt32_t *ready = fdt_getprop(dt, ext, "apple,t6030-dcpext-memory-ready", &n);
++                check(external_wrong ? !ready : ready && n == 4 && fdt32_ld(ready) == 1,
++                      "T6034 %s real memory publisher %s", alias, external_wrong ? "refuses wrong image" : "publishes");
++                const char *eu = fdt_getprop(dt, ext, "apple,firmware-uuid", NULL);
++                check(external_wrong ? !eu : eu && !strcmp(eu, T6034_UUID_14_7), "T6034 %s exact firmware UUID", alias);
++                snprintf(path, sizeof(path), "/soc/iommu@%s", i ? "449304000" : "305304000");
++                int dart = fdt_path_offset(dt, path);
++                check(external_wrong ? dart == -FDT_ERR_NOTFOUND : dart >= 0,
++                      "T6034 %s real display DART publisher %s", alias, external_wrong ? "refuses" : "publishes");
++                if (dart >= 0) {
++                    const fdt32_t *irq = fdt_getprop(dt, dart, "interrupts", &n);
++                    check(irq && n == 16 && !fdt32_ld(irq) && !fdt32_ld(irq + 1) &&
++                          fdt32_ld(irq + 2) == (i ? 1083 : 1047) && fdt32_ld(irq + 3) == 4,
++                          "T6034 %s four-cell IRQ", alias);
++                    check(status_is(dt, dart, "disabled"), "T6034 %s display DART stays disabled", alias);
++                    check(!fdt_node_check_compatible(dt, dart, "apple,t6031-dart") &&
++                          !fdt_node_check_compatible(dt, dart, "apple,t8110-dart"),
++                          "T6034 %s display DART compatibles", alias);
++                    const fdt32_t *pd = fdt_getprop(dt, dart, "power-domains", &n);
++                    check(pd && n == 4 && fdt32_ld(pd) == (u32)(90 + i),
++                          "T6034 %s exact CPU power domain", alias);
++                    int scanout = fdt_subnode_offset(dt, ext, "scanout");
++                    check(scanout >= 0 && status_is(dt, scanout, "disabled"),
++                          "T6034 %s scanout published disabled", alias);
++                }
++            }
+         }
+         check(dcp >= 0 && disp >= 0 && status_is(dt, dcp, "disabled") &&
+                   status_is(dt, disp, "disabled"),
+--- a/tests/run-t8122-display-handoff.sh
++++ b/tests/run-t8122-display-handoff.sh
+@@ -105,7 +105,7 @@
+ # 27.2 has no measured T6034 image: publish-27_2 must refuse and leave dart-dcp unlocked.
+ sed -e 's/t8122/t6034/g' -e 's/j613/j514m/g' tests/t8122-j613-display.dts |
+     ${DTC:-dtc} -q -I dts -O dtb -o "$tmp/j514m.dtb" -
+-for s in t6034-publish t6034-publish-unlisted-board t6034-unarmed t6034-wrong-image \
++for s in t6034-external-publish t6034-external-wrong-image t6034-publish t6034-publish-unlisted-board t6034-unarmed t6034-wrong-image \
+     t6034-not-running t6034-outside-segment t6034-power-off t6034-publish-27_2 \
+     t6034-27_2-owner-disabled t6034-27_2-m3-defaults-off t6034-27_2-config-lost; do
+     if ! "$tmp/t8122-display-host" "$tmp/j514m.dtb" "$s" > "$tmp/$s.log" 2>&1; then
