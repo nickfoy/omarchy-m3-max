@@ -1,6 +1,6 @@
 # External display repair candidate after the Aura migration
 
-Status: all three native packages built and dependency-resolved; prepared for review, not installed or hardware-qualified. The preserved November baseline is unchanged. This candidate targets Mac15,10 / J514M / T6034 on OS firmware 14.7; it does not establish support for other Macs, firmware or docks.
+Status: all three native packages built, dependency-resolved and installed with owner approval. Next-boot consistency passed; hardware qualification is pending reboot. The preserved November baseline is unchanged. This candidate targets Mac15,10 / J514M / T6034 on OS firmware 14.7; it does not establish support for other Macs, firmware or docks.
 
 ## Observed regression
 
@@ -32,10 +32,14 @@ Validation: focused Aura Python suites passed (280, one expected failure), as di
 
 ## Proposed installation and recovery boundary
 
-Installation requires approval of the exact three-package transaction and final archive hashes. Before pacman, verify current versions and exact hardware, preserve matched current packages, capture fresh private package database/config and complete `/boot` including mounted EFI contents, verify archive entries/checksums, and create a root snapshot. Abort before installation on a backup failure. Existing signed kernel/headers/Aura archives have been preserved privately; fresh privileged boot/EFI backups are still a pre-install prerequisite.
+Installation requires approval of the exact three-package transaction and final archive hashes. Before pacman, verify current versions and exact hardware, preserve matched current packages, capture fresh private package database/config and complete `/boot` including mounted EFI contents, verify archive entries/checksums, and create a root snapshot. Abort before installation on a backup failure. Existing signed kernel/headers/Aura archives have been preserved privately; fresh privileged boot/EFI/config/package-database backups and a root snapshot were captured before the owner-approved installation. Required boot archive entries and archive checksums passed.
 
 Normal package hooks rebuild initramfs, UKI and Stage 2; they do not enroll Stage 1. Run the installed next-boot consistency check and verify sleep protections afterward. Do not reboot automatically. Following a separately approved reboot, verify internal panel, GPU, brightness and the Samsung at the established 3840×1080/~60 mode through the dock. Keep suspend disabled.
 
 Rollback to the preserved December package set restores the pre-repair state (internal display works; external display remains unavailable). Restore all three together with normal hooks and next-boot checks. Do not reinstall the November kernel alone across Aura's 7.3 boundary. Root snapshots do not restore separate boot/EFI or Apple boot policy; use the independently captured boot backups if package-based recovery is unavailable, with an appropriate recovery operator. Disaster recovery has not been rehearsed. See [recovery](recovery.md). This document grants no installation, reboot or baseline-promotion approval.
 
 Update protection remains report-only. A future normal update can replace these candidate packages too; review protected changes before maintenance. This preparation does not activate an interception hook or introduce IgnorePkg.
+
+## Installation receipt
+
+Owner approved the exact three-package operation. Aura `1.0.0b18.r20261203-2.1` and kernel/headers `7.3.0.aurora11-1.1` installed successfully. Normal hooks regenerated boot files and preserved `chosen.asahi,t6034-dispext=1`. The installed next-boot check passed; all five sleep targets remain masked and policy/config checksums are unchanged. Post-install GPU verification still passed on the old running kernel `7.3.0-11-1-ARCH`; this is not runtime validation of the newly installed stack. Reboot and Samsung/dock testing remain pending. No baseline promotion.

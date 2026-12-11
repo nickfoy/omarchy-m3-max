@@ -5,7 +5,7 @@
 - Documented December replacement of the local kernel/loader and missing external handoffs.
 - Built matching 7.3 kernel/headers and a focused Aura b18 backport; preserved source/recipe patches, hashes and upstream attribution. Independent review led to full production T6034 publisher tests and corrected chip/UUID checks.
 - Updated read-only hardware/GPU verification for Aura DMI product_sku and aurora-g15; 41 repository tests pass.
-- Candidates are not installed or hardware-qualified. Rollback packages are preserved; fresh privileged boot backups and explicit installation/reboot approval remain required.
+- Owner-approved candidates installed after verified private boot/EFI/config/package-database backups and root snapshot. Next-boot checks passed; hardware validation awaits reboot. Suspend protections preserved; baseline not promoted.
 
 
 ## 2026-11-14 — built-in webcam verification

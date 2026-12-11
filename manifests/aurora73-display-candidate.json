@@ -9,7 +9,7 @@
     "recipe_patch_sha256": "b2afd14a3830b537c7bb0931555ccbe4bb4f84320c05a07c5246d2408cfe49c0",
     "prepared_pkgbuild_sha256": "d6a32d77f6c11afc0243a81d7c2abb88e3a040236113fc2c8147ed4128939036"
   },
-  "status": "PREPARATION ONLY; not installed or runtime qualified",
+  "status": "INSTALLED with owner approval; next-boot verified; runtime qualification pending reboot",
   "kernel_source": "f02466c74a1bd4336c33e996a5bd51801dd7fd72",
   "aura_base": "bddf45414bcf6b0245da67db8477ef111ad3df29",
   "aura_patch_sha256": "6e0ade4a219718b8f1ac2f6ad5099a6582778dde83fab9b4f67a8f8d05b347b7",
@@ -44,7 +44,17 @@
     "public_recipe_deltas_hash_checks": "PASS",
     "independent_source_and_artifact_review": "PASS after corrections",
     "runtime_hardware": "NOT TESTED",
-    "installed": false,
+    "installed": true,
+    "baseline_promoted": false
+  },
+  "installation": {
+    "owner_approved": true,
+    "fresh_boot_esp_package_database_config_backup": "PASS: archive entry and checksum checks before pacman",
+    "root_snapshot_created": true,
+    "next_boot_check": "PASS",
+    "external_opt_in_preserved": true,
+    "sleep_masks_and_lid_policy_preserved": true,
+    "running_kernel_before_reboot": "7.3.0-11-1-ARCH",
     "baseline_promoted": false
   }
 }
