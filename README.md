@@ -70,4 +70,4 @@ The built-in webcam is verified at **1920×1080, approximately 30 fps**, includi
 
 ## External display regression after Aurora 7.3 updates
 
-The December Aura/kernel migration replaced the locally patched November stack. A [matched 7.3 repair candidate](docs/aurora73-display-repair.md) has been installed with owner approval and passed next-boot checks; reboot/runtime validation is pending and it is not a promoted baseline. Do not downgrade only the kernel or expect a monitor rule to fix missing bootloader handoffs.
+The December Aura/kernel migration replaced the locally patched November stack. A [matched 7.3 repair candidate](docs/aurora73-display-repair.md) has been installed with owner approval and passed next-boot checks; the repaired boot and Samsung output are now confirmed. GPU verification passes; hotplug/suspend are untested and this is not a promoted baseline. Do not downgrade only the kernel or expect a monitor rule to fix missing bootloader handoffs.

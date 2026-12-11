@@ -9,7 +9,7 @@
     "recipe_patch_sha256": "b2afd14a3830b537c7bb0931555ccbe4bb4f84320c05a07c5246d2408cfe49c0",
     "prepared_pkgbuild_sha256": "d6a32d77f6c11afc0243a81d7c2abb88e3a040236113fc2c8147ed4128939036"
   },
-  "status": "INSTALLED with owner approval; next-boot verified; runtime qualification pending reboot",
+  "status": "BOOTED: Samsung output owner-confirmed; limited runtime validation passed; baseline not promoted",
   "kernel_source": "f02466c74a1bd4336c33e996a5bd51801dd7fd72",
   "aura_base": "bddf45414bcf6b0245da67db8477ef111ad3df29",
   "aura_patch_sha256": "6e0ade4a219718b8f1ac2f6ad5099a6582778dde83fab9b4f67a8f8d05b347b7",
@@ -43,7 +43,7 @@
     "effective_config_diff_from_running": 0,
     "public_recipe_deltas_hash_checks": "PASS",
     "independent_source_and_artifact_review": "PASS after corrections",
-    "runtime_hardware": "NOT TESTED",
+    "runtime_hardware": "PASS: limited boot/GPU/Samsung checks; hotplug and suspend not tested",
     "installed": true,
     "baseline_promoted": false
   },
@@ -55,6 +55,40 @@
     "external_opt_in_preserved": true,
     "sleep_masks_and_lid_policy_preserved": true,
     "running_kernel_before_reboot": "7.3.0-11-1-ARCH",
+    "baseline_promoted": false
+  },
+  "runtime": {
+    "kernel_release": "7.3.0-11-1.1-ARCH",
+    "aura_stage2": "1.0.0b18-gbddf4541-j514m-ext1",
+    "hardware_gate": "VERIFIED",
+    "gpu_verifier": "PASS",
+    "renderer": "Apple M3 Max (G15C B1)",
+    "render_driver": "aurora-g15",
+    "display_verifier": "PASS",
+    "external": {
+      "connector": "DP-3",
+      "make": "Samsung Electric Company",
+      "model": "C49J89x",
+      "width": 3840,
+      "height": 1080,
+      "refresh_hz": 119.974,
+      "scale": 1.25,
+      "picture": "PASS: owner confirmed"
+    },
+    "lid_closed": true,
+    "internal": {
+      "connector": "eDP-1",
+      "selected_width": 3024,
+      "selected_height": 1964,
+      "selected_refresh_hz": 120.0,
+      "scale": 2,
+      "disabled": true,
+      "note": "Intentional clamshell state, not new lit-panel validation"
+    },
+    "sleep_masks": "all five preserved",
+    "hotplug": "not retested",
+    "suspend_resume": "not tested; remains disabled",
+    "presentation_fps": "not measured",
     "baseline_promoted": false
   }
 }

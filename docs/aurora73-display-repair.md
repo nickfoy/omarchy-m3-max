@@ -1,6 +1,6 @@
 # External display repair candidate after the Aura migration
 
-Status: all three native packages built, dependency-resolved and installed with owner approval. Next-boot consistency passed; hardware qualification is pending reboot. The preserved November baseline is unchanged. This candidate targets Mac15,10 / J514M / T6034 on OS firmware 14.7; it does not establish support for other Macs, firmware or docks.
+Status: all three native packages built, dependency-resolved and installed with owner approval. Next-boot consistency passed; the repaired stack booted and the owner confirmed Samsung output. Limited checks passed; this is not broad hardware qualification. The preserved November baseline is unchanged. This candidate targets Mac15,10 / J514M / T6034 on OS firmware 14.7; it does not establish support for other Macs, firmware or docks.
 
 ## Observed regression
 
@@ -42,4 +42,8 @@ Update protection remains report-only. A future normal update can replace these 
 
 ## Installation receipt
 
-Owner approved the exact three-package operation. Aura `1.0.0b18.r20261203-2.1` and kernel/headers `7.3.0.aurora11-1.1` installed successfully. Normal hooks regenerated boot files and preserved `chosen.asahi,t6034-dispext=1`. The installed next-boot check passed; all five sleep targets remain masked and policy/config checksums are unchanged. Post-install GPU verification still passed on the old running kernel `7.3.0-11-1-ARCH`; this is not runtime validation of the newly installed stack. Reboot and Samsung/dock testing remain pending. No baseline promotion.
+Owner approved the exact three-package operation. Aura `1.0.0b18.r20261203-2.1` and kernel/headers `7.3.0.aurora11-1.1` installed successfully. Normal hooks regenerated boot files and preserved `chosen.asahi,t6034-dispext=1`. The installed next-boot check passed; all five sleep targets remain masked and policy/config checksums are unchanged. Post-install GPU verification still passed on the old running kernel `7.3.0-11-1-ARCH`; this is not runtime validation of the newly installed stack. At that installation checkpoint, reboot and Samsung/dock testing remained pending; results from the subsequent boot are below. No baseline promotion.
+
+## First repaired boot
+
+Kernel `7.3.0-11-1.1-ARCH` and Stage 2 `1.0.0b18-gbddf4541-j514m-ext1` are confirmed running. Hardware gate and live GPU verification pass (`Apple M3 Max (G15C B1)`, `aurora-g15`). The Samsung C49J89x is active on DP-3 at 3840×1080@119.974 Hz, scale 1.25, and the owner confirmed the picture. This is the observed selected mode, not a measured presentation frame rate or a newly applied monitor rule. The lid is closed; eDP-1 retains a selected 3024×1964@120 mode, scale 2, and is intentionally disabled. The display verifier passes for this clamshell state. All five sleep targets remain masked. Hotplug, internal-panel reopening, other displays and suspend remain untested on this repaired build. No baseline promotion.
